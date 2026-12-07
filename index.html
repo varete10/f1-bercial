@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>F1 Bercial</title>
+  <!-- Que los buscadores no la indexen: solo entra quien tiene el enlace -->
+  <meta name="robots" content="noindex, nofollow">
+  <!-- App instalable (PWA) -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0a0a0d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="F1 Bercial">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --f1-red: #e10600;
+      --f1-red-dark: #9b0400;
+      --f1-black: #0a0a0d;
+      --f1-card-bg: #15151c;
+      --f1-card-bg-2: #1c1c25;
+      --f1-border: #2e2e38;
+      --muted: #8b8b99;
+      --text-2: #b4b4c0;
+      --white: #ffffff;
+      --green: #00e676;
+      --yellow: #ffd400;
+      --gold: #f5c542; --silver: #c9ccd6; --bronze: #d08a4e;
+      /* Series del gráfico (paleta categórica validada para fondo oscuro) */
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05;
+      --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Titillium Web', sans-serif;
+      color: var(--white);
+      margin: 0; padding: 0;
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh; overflow-x: hidden;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(225,6,0,0.28), transparent 70%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.018) 0 2px, transparent 2px 6px),
+        repeating-linear-gradient(-45deg, rgba(255,255,255,0.018) 0 2px, transparent 2px 6px),
+        var(--f1-black);
+      background-attachment: fixed;
+    }
+
+    header { padding-top: env(safe-area-inset-top); }
+    footer { padding-bottom: env(safe-area-inset-bottom); }
+
+    /* ---------- Arranque (sesión guardada) ---------- */
+    #boot-screen {
+      position: fixed; inset: 0; z-index: 1500; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 18px; background: var(--f1-black);
+      font-family: 'Orbitron', sans-serif; font-size: 0.6rem; letter-spacing: 3px; color: var(--muted); text-transform: uppercase;
+    }
+    #boot-screen img { width: 84px; height: 84px; border-radius: 20px; box-shadow: 0 0 40px rgba(225,6,0,0.35); }
+
+    /* ---------- Bandera a cuadros ---------- */
+    .checker {
+      height: 14px; width: 100%;
+      background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 14px 14px;
+      opacity: 0.9;
+    }
+
+    /* ---------- Pantallas superpuestas ---------- */
+    #login-screen, #success-screen, #error-time-screen {
+      position: fixed; inset: 0;
+      z-index: 1000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 16px;
+    }
+    #login-screen {
+      background:
+        radial-gradient(circle at 50% 30%, rgba(225,6,0,0.25), transparent 55%),
+        var(--f1-black);
+      overflow: hidden;
+    }
+    #success-screen, #error-time-screen {
+      display: none; z-index: 1100;
+      background: rgba(5,5,8,0.92);
+      backdrop-filter: blur(6px);
+    }
+    #main-content { display: none; width: 100%; flex-direction: column; align-items: center; animation: fadeIn 0.5s ease-out; }
+
+    /* Líneas de velocidad en el login */
+    .speed-lines { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .speed-lines span {
+      position: absolute; height: 2px; width: 220px; left: -240px;
+      background: linear-gradient(90deg, transparent, var(--f1-red));
+      animation: speed 2.6s linear infinite; opacity: 0.6;
+    }
+    .speed-lines span:nth-child(1) { top: 18%; animation-delay: 0s; }
+    .speed-lines span:nth-child(2) { top: 34%; animation-delay: 0.9s; width: 320px; }
+    .speed-lines span:nth-child(3) { top: 62%; animation-delay: 1.6s; }
+    .speed-lines span:nth-child(4) { top: 78%; animation-delay: 0.4s; width: 160px; background: linear-gradient(90deg, transparent, #fff); opacity: 0.25; }
+    .speed-lines span:nth-child(5) { top: 88%; animation-delay: 2.1s; width: 280px; }
+
+    /* ---------- Cajas ---------- */
+    .box {
+      position: relative;
+      background: linear-gradient(160deg, var(--f1-card-bg-2), var(--f1-card-bg));
+      padding: 38px 32px 32px;
+      width: 100%; max-width: 400px;
+      border: 1px solid var(--f1-border);
+      border-top: 4px solid var(--f1-red);
+      border-radius: 4px 18px 4px 4px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(225,6,0,0.08), 0 0 80px rgba(225,6,0,0.12);
+      animation: popIn 0.45s cubic-bezier(.2,.9,.3,1.2);
+    }
+    .box h2 {
+      font-family: 'Orbitron', sans-serif; font-weight: 900; font-style: italic;
+      letter-spacing: 2px; font-size: 1.6rem;
+    }
+    .box-sub {
+      font-family: 'Orbitron', sans-serif; font-size: 0.6rem; letter-spacing: 4px;
+      color: var(--muted); text-transform: uppercase; margin: -12px 0 26px;
+    }
+    .login-logo {
+      display: inline-block; font-family: 'Orbitron', sans-serif; font-weight: 900; font-style: italic;
+      font-size: 0.7rem; letter-spacing: 3px; padding: 6px 14px; margin-bottom: 18px;
+      background: var(--f1-red); color: #fff; transform: skewX(-12deg);
+    }
+    .login-logo span { display: inline-block; transform: skewX(12deg); }
+
+    .input-wrap { position: relative; margin-bottom: 12px; }
+    .input-wrap svg {
+      position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+      width: 16px; height: 16px; stroke: var(--muted); fill: none; stroke-width: 2;
+      pointer-events: none; transition: stroke .2s;
+    }
+    .input-wrap input { padding-left: 42px; }
+    .input-wrap:focus-within svg { stroke: var(--f1-red); }
+
+    /* ---------- Cabecera ---------- */
+    header {
+      width: 100%; text-align: center;
+      background: linear-gradient(180deg, #000 0%, rgba(0,0,0,0.6) 100%);
+      border-bottom: 3px solid var(--f1-red);
+      position: relative; overflow-x: clip; /* la línea animada no genera scroll lateral */
+    }
+    header .head-inner { padding: 22px 16px 18px; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    header h1 {
+      margin: 0; font-family: 'Orbitron', sans-serif; font-weight: 900; font-style: italic;
+      font-size: clamp(1.3rem, 5vw, 2rem); letter-spacing: 2px; text-transform: uppercase;
+      color: #fff;
+    }
+    header h1::before {
+      content: ""; display: inline-block; width: 28px; height: 0.7em; margin-right: 12px;
+      background: repeating-linear-gradient(-60deg, var(--f1-red) 0 5px, transparent 5px 9px);
+      vertical-align: middle;
+    }
+    header::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px;
+      background: linear-gradient(90deg, transparent, #fff 50%, transparent);
+      opacity: 0.6; animation: sweep 3.5s ease-in-out infinite;
+    }
+    .user-bar {
+      position: absolute; right: 14px; top: 50%; transform: translateY(-20%);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .user-chip {
+      font-family: 'Orbitron', sans-serif; font-size: 0.55rem; letter-spacing: 2px; text-transform: uppercase;
+      color: var(--text-2); padding: 6px 10px; border: 1px solid var(--f1-border); border-radius: 20px; background: rgba(0,0,0,0.5);
+    }
+    .btn-logout {
+      background: transparent; border: 1px solid var(--f1-border); color: var(--muted); cursor: pointer;
+      width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      transition: border-color .2s, color .2s;
+    }
+    .btn-logout:hover { border-color: var(--f1-red); color: var(--f1-red); }
+    .btn-logout svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+    @media (max-width: 640px) {
+      .user-bar { position: static; transform: none; width: 100%; justify-content: center; }
+    }
+
+    /* ---------- Título del GP ---------- */
+    .gp-wrap { text-align: center; margin: 34px 16px 26px; }
+    .gp-label {
+      display: inline-block; font-family: 'Orbitron', sans-serif; font-size: 0.6rem; letter-spacing: 5px;
+      color: var(--f1-red); text-transform: uppercase; padding: 4px 12px;
+      border: 1px solid rgba(225,6,0,0.5); border-radius: 20px; margin-bottom: 12px;
+    }
+    .gp-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: clamp(1.5rem, 6vw, 2.4rem); font-weight: 900; margin: 0;
+      text-transform: uppercase; font-style: italic; line-height: 1.1;
+      background: linear-gradient(180deg, #fff 30%, #b9b9c6 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      text-shadow: 0 0 30px rgba(225,6,0,0.25);
+    }
+    .deadline {
+      margin-top: 12px; font-family: 'Orbitron', sans-serif; font-size: 0.6rem; letter-spacing: 2px;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .deadline b { color: #fff; font-weight: 700; }
+    .deadline.closed b { color: var(--f1-red); }
+
+    /* ---------- Contenedor del formulario ---------- */
+    .container {
+      width: 100%; max-width: 580px; padding: 0 16px; margin-bottom: 50px;
+    }
+    .section {
+      background: linear-gradient(160deg, var(--f1-card-bg-2), var(--f1-card-bg));
+      border: 1px solid var(--f1-border);
+      border-left: 4px solid var(--f1-red);
+      border-radius: 4px 14px 4px 4px;
+      padding: 22px 22px 8px;
+      margin-bottom: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+      position: relative; overflow: hidden;
+    }
+    .section::before {
+      content: ""; position: absolute; top: 0; right: 0; width: 120px; height: 120px;
+      background: radial-gradient(circle at top right, rgba(225,6,0,0.15), transparent 70%);
+      pointer-events: none;
+    }
+    .section.sprint { border-left-color: var(--yellow); }
+    .section.sprint::before { background: radial-gradient(circle at top right, rgba(255,212,0,0.12), transparent 70%); }
+
+    h3 {
+      display: flex; align-items: center; gap: 12px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.85rem; letter-spacing: 2px;
+      color: #fff; text-transform: uppercase; margin: 0 0 20px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--f1-border);
+    }
+    .sec-num {
+      font-size: 0.65rem; font-weight: 900; color: #fff; background: var(--f1-red);
+      padding: 4px 8px; transform: skewX(-12deg); display: inline-block;
+    }
+    .sprint .sec-num { background: var(--yellow); color: #000; }
+    .sec-tag { margin-left: auto; font-size: 0.55rem; color: var(--muted); letter-spacing: 2px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    @media (max-width: 460px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .form-group { margin-bottom: 16px; text-align: left; }
+    label {
+      display: flex; align-items: center; gap: 6px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.6rem; font-weight: 700;
+      margin-bottom: 7px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px;
+    }
+    label::before { content: ""; width: 6px; height: 6px; background: var(--f1-red); transform: rotate(45deg); flex: none; }
+    .sprint label::before { background: var(--yellow); }
+    .hint { display: block; font-size: 0.72rem; color: #5f5f6c; margin-top: 5px; }
+
+    .podium-slot { position: relative; }
+    .podium-slot .pos-tag {
+      position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+      font-family: 'Orbitron', sans-serif; font-size: 0.6rem; font-weight: 900; pointer-events: none;
+    }
+    .podium-slot:nth-child(1) .pos-tag { color: var(--gold); }
+    .podium-slot:nth-child(2) .pos-tag { color: var(--silver); }
+    .podium-slot:nth-child(3) .pos-tag { color: var(--bronze); }
+    .podium-slot select { padding-left: 34px; padding-right: 26px; background-position: right 10px center; }
+
+    select, input {
+      width: 100%; padding: 13px 14px;
+      background: #0b0b0f; border: 1px solid var(--f1-border); color: #fff;
+      font-family: 'Titillium Web', sans-serif; font-size: 0.95rem; font-weight: 600; letter-spacing: 0.5px;
+      border-radius: 6px; outline: none;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+    }
+    input::placeholder { color: #4d4d59; font-weight: 400; letter-spacing: 1px; }
+    select {
+      appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 40px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23e10600' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 14px center;
+    }
+    select option { background: #111116; color: #fff; }
+    select:hover, input:hover { border-color: #45454f; }
+    select:focus, input:focus {
+      border-color: var(--f1-red); background-color: #0f0f14;
+      box-shadow: 0 0 0 3px rgba(225,6,0,0.18);
+    }
+    select.invalid { border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(255,212,0,0.15); }
+    .sprint select:focus, .sprint input:focus { border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(255,212,0,0.15); }
+
+    .closed-banner {
+      display: none; margin-bottom: 18px; padding: 14px 16px; text-align: center;
+      border: 1px solid rgba(225,6,0,0.5); border-radius: 8px; background: rgba(225,6,0,0.08);
+      font-family: 'Orbitron', sans-serif; font-size: 0.62rem; letter-spacing: 2px; text-transform: uppercase; color: #fff;
+    }
+
+    /* ---------- Botones ---------- */
+    .btn-submit {
+      position: relative; overflow: hidden;
+      background: linear-gradient(90deg, var(--f1-red-dark), var(--f1-red) 40%, #ff2a1f);
+      color: #fff; border: none; padding: 18px; width: 100%;
+      font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 0.85rem; letter-spacing: 3px;
+      cursor: pointer; text-transform: uppercase; margin-top: 18px;
+      clip-path: polygon(4% 0, 100% 0, 96% 100%, 0% 100%);
+      transition: transform .15s, filter .2s;
+    }
+    .btn-submit::after {
+      content: ""; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+      background: linear-gradient(100deg, transparent, rgba(255,255,255,0.35), transparent);
+      transform: skewX(-20deg); animation: shine 3s ease-in-out infinite;
+    }
+    .btn-submit:hover { filter: brightness(1.12); }
+    .btn-submit:active { transform: scale(0.98); }
+    .btn-submit:disabled { filter: grayscale(0.6) brightness(0.7); cursor: not-allowed; }
+    .btn-submit:disabled::after { animation-duration: 0.9s; }
+    #subBtn { margin-top: 6px; }
+
+    .btn-outline {
+      background: transparent; border: 1px solid var(--f1-red); color: var(--f1-red);
+      padding: 12px 28px; font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 0.75rem; letter-spacing: 2px;
+      cursor: pointer; margin-top: 18px; text-transform: uppercase; border-radius: 30px;
+      transition: background .2s, color .2s;
+    }
+    .btn-outline:hover { background: var(--f1-red); color: #fff; }
+    .btn-ghost {
+      background: transparent; border: none; color: var(--muted); cursor: pointer; margin-top: 10px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.6rem; letter-spacing: 2px; text-transform: uppercase;
+    }
+    .btn-ghost:hover { color: #fff; }
+
+    #login-msg { color: var(--yellow); font-family: 'Orbitron', sans-serif; font-size: 0.65rem; letter-spacing: 1.5px; margin: 16px 0 0; min-height: 1em; }
+
+    /* ---------- Iconos de resultado ---------- */
+    .result-icon {
+      width: 78px; height: 78px; border-radius: 50%; margin: 0 auto 18px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.2rem; font-weight: 900;
+    }
+    .result-icon.ok { border: 3px solid var(--green); color: var(--green); box-shadow: 0 0 30px rgba(0,230,118,0.35); animation: pulse 1.8s ease-in-out infinite; }
+    .result-icon.ko { border: 3px solid var(--f1-red); color: var(--f1-red); box-shadow: 0 0 30px rgba(225,6,0,0.4); }
+    #success-screen .box { border-top-color: var(--green); }
+    .box .checker { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background-size: 10px 10px; border-radius: 0 0 4px 4px; opacity: 0.5; }
+    .box-text { color: var(--text-2); font-size: 0.95rem; margin: 14px 0 6px; line-height: 1.5; }
+
+    footer { font-family: 'Orbitron', sans-serif; font-size: 0.55rem; letter-spacing: 3px; color: #44444f; margin: 0 0 30px; text-transform: uppercase; }
+
+    /* ---------- Aviso flotante ---------- */
+    #toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 140%);
+      z-index: 2000; max-width: calc(100% - 32px);
+      background: #1c1c25; border: 1px solid var(--f1-border); border-left: 4px solid var(--yellow);
+      padding: 12px 18px; border-radius: 6px; color: #fff; font-size: 0.9rem;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5); transition: transform .3s ease, visibility 0s .3s;
+      visibility: hidden;
+    }
+    #toast.show { transform: translate(-50%, 0); visibility: visible; transition: transform .3s ease; }
+
+    /* ---------- Pestañas ---------- */
+    .tabs {
+      display: flex; gap: 6px; margin: 0 16px 24px; padding: 5px;
+      background: #0b0b0f; border: 1px solid var(--f1-border); border-radius: 40px;
+      width: calc(100% - 32px); max-width: 420px;
+    }
+    .tab-btn {
+      flex: 1; padding: 11px 10px; border: none; border-radius: 30px; cursor: pointer;
+      background: transparent; color: var(--muted);
+      font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 0.65rem; letter-spacing: 2px; text-transform: uppercase;
+      transition: background .25s, color .25s, box-shadow .25s;
+    }
+    .tab-btn:hover { color: #fff; }
+    .tab-btn.active {
+      background: linear-gradient(90deg, var(--f1-red-dark), var(--f1-red));
+      color: #fff; box-shadow: 0 4px 18px rgba(225,6,0,0.35);
+    }
+    .tab-panel { display: none; width: 100%; flex-direction: column; align-items: center; animation: fadeIn 0.35s ease-out; }
+    .tab-panel.active { display: flex; }
+
+    /* =================================================================
+       DASHBOARD
+       ================================================================= */
+    .dash { width: 100%; max-width: 1100px; padding: 0 16px; margin-bottom: 30px; }
+
+    .subtabs {
+      display: flex; gap: 4px; margin: 0 auto 22px; overflow-x: auto; scrollbar-width: none;
+      border-bottom: 1px solid var(--f1-border);
+    }
+    .subtab:first-child { margin-left: auto; } .subtab:last-child { margin-right: auto; }
+    .subtabs::-webkit-scrollbar { display: none; }
+    .subtab {
+      flex: none; background: none; border: none; cursor: pointer; padding: 10px 14px 12px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.6rem; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+      color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color .2s, border-color .2s;
+    }
+    .subtab:hover { color: #fff; }
+    .subtab.active { color: #fff; border-bottom-color: var(--f1-red); }
+    .subpanel { display: none; animation: fadeIn 0.3s ease-out; }
+    .subpanel.active { display: block; }
+
+    .card {
+      background: linear-gradient(160deg, var(--f1-card-bg-2), var(--f1-card-bg));
+      border: 1px solid var(--f1-border); border-top: 3px solid var(--f1-red);
+      border-radius: 4px 14px 4px 4px; padding: 18px 18px 16px; margin-bottom: 18px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.35); position: relative;
+    }
+    .card-title {
+      display: flex; align-items: center; gap: 10px; margin: 0 0 14px;
+      font-family: 'Orbitron', sans-serif; font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: #fff;
+    }
+    .card-title .sub { margin-left: auto; font-size: 0.55rem; color: var(--muted); letter-spacing: 1.5px; font-weight: 500; }
+    .dash-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; }
+    .dash-grid > .card { margin-bottom: 0; }
+    @media (max-width: 860px) { .dash-grid { grid-template-columns: 1fr; } }
+
+    .dash-state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 60px 0;
+      font-family: 'Orbitron', sans-serif; font-size: 0.62rem; letter-spacing: 3px; color: var(--muted); text-transform: uppercase;
+    }
+    .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--f1-border); border-top-color: var(--f1-red); animation: spin 0.9s linear infinite; }
+
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+    .toolbar select { width: auto; min-width: 220px; padding: 10px 40px 10px 14px; font-size: 0.9rem; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip {
+      background: #0b0b0f; border: 1px solid var(--f1-border); color: var(--muted); cursor: pointer;
+      padding: 7px 12px; border-radius: 20px; font-family: 'Orbitron', sans-serif; font-size: 0.55rem; letter-spacing: 1.5px; text-transform: uppercase;
+      transition: color .2s, border-color .2s, background .2s;
+    }
+    .chip:hover { color: #fff; border-color: #45454f; }
+    .chip.active { color: #fff; border-color: var(--f1-red); background: rgba(225,6,0,0.15); }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 3px; font-family: 'Orbitron', sans-serif;
+      font-size: 0.5rem; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; vertical-align: middle;
+    }
+    .badge.sprint { background: var(--yellow); color: #000; }
+    .badge.me { background: var(--f1-red); color: #fff; margin-left: 6px; }
+    .updated { text-align: center; font-size: 0.72rem; color: #5f5f6c; margin: 4px 0 0; }
+    .updated button { background: none; border: none; color: var(--muted); cursor: pointer; text-decoration: underline; font: inherit; }
+    .updated button:hover { color: #fff; }
+
+    /* ---- Podio de la general ---- */
+    .top3 { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 12px; align-items: end; margin-bottom: 18px; }
+    .top3-card {
+      text-align: center; padding: 16px 10px 14px; border-radius: 4px 14px 4px 4px;
+      background: linear-gradient(180deg, var(--f1-card-bg-2), var(--f1-card-bg)); border: 1px solid var(--f1-border);
+      position: relative; overflow: hidden;
+    }
+    .top3-card.p1 { padding-top: 26px; border-top: 3px solid var(--gold); box-shadow: 0 0 40px rgba(245,197,66,0.12); }
+    .top3-card.p2 { border-top: 3px solid var(--silver); }
+    .top3-card.p3 { border-top: 3px solid var(--bronze); }
+    .top3-pos { font-family: 'Orbitron', sans-serif; font-weight: 900; font-style: italic; font-size: 1.5rem; line-height: 1; }
+    .p1 .top3-pos { color: var(--gold); font-size: 2rem; }
+    .p2 .top3-pos { color: var(--silver); }
+    .p3 .top3-pos { color: var(--bronze); }
+    .top3-name { font-weight: 700; font-size: 1.05rem; margin: 8px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top3-pts { font-family: 'Orbitron', sans-serif; font-size: 0.7rem; letter-spacing: 1px; color: var(--text-2); }
+    .top3-pts b { color: #fff; font-size: 1rem; }
+
+    /* ---- Tablas ---- */
+    .tbl-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table.tbl { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    .tbl th {
+      text-align: left; font-family: 'Orbitron', sans-serif; font-size: 0.52rem; font-weight: 700; letter-spacing: 1.5px;
+      color: var(--muted); text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--f1-border); white-space: nowrap;
+    }
+    .tbl td { padding: 9px 10px; border-bottom: 1px solid rgba(46,46,56,0.6); white-space: nowrap; }
+    .tbl tr:last-child td { border-bottom: none; }
+    .tbl tbody tr:hover td { background: rgba(255,255,255,0.025); }
+    .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .tbl .ctr { text-align: center; }
+    .tbl tr.me td { background: rgba(225,6,0,0.08); }
+    .tbl tr.me td:first-child { box-shadow: inset 3px 0 0 var(--f1-red); }
+    .tbl tr.muted td { color: #5f5f6c; }
+    .tbl .pos { font-family: 'Orbitron', sans-serif; font-weight: 900; font-style: italic; font-size: 0.85rem; width: 36px; }
+    .tbl .total { font-family: 'Orbitron', sans-serif; font-weight: 700; color: #fff; }
+    .tbl .gap { color: var(--muted); font-size: 0.85rem; }
+    .delta { font-size: 0.75rem; font-weight: 700; width: 34px; }
+    .delta.up { color: var(--green); } .delta.down { color: var(--f1-red); } .delta.eq { color: #4d4d59; }
+    @media (max-width: 520px) { .hide-sm { display: none; } }
+
+    .sticky-col { position: sticky; left: 0; background: var(--f1-card-bg); z-index: 1; }
+    .tbl tr.me .sticky-col { background: #2a1416; }
+
+    /* Celda de apuesta (pestaña Por GP) */
+    .pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 64px; }
+    .pick .v { font-weight: 600; font-size: 0.86rem; }
+    .pick .p { font-family: 'Orbitron', sans-serif; font-size: 0.55rem; letter-spacing: 1px; color: #4d4d59; }
+    td.hit { background: rgba(0,230,118,0.09); }
+    td.hit .p { color: var(--green); }
+    td.hit .v { color: #fff; }
+
+    /* Claves del GP */
+    .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .key {
+      background: #0f0f14; border: 1px solid var(--f1-border); border-radius: 6px; padding: 10px 12px; min-height: 58px;
+    }
+    .key .k { font-family: 'Orbitron', sans-serif; font-size: 0.5rem; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; }
+    .key .v { font-weight: 700; font-size: 0.98rem; margin-top: 4px; }
+    .key .v small { color: var(--muted); font-weight: 400; font-size: 0.78rem; }
+    .key.sprint { border-color: rgba(255,212,0,0.35); }
+    .vlist { display: flex; flex-direction: column; gap: 5px; }
+    .vlist > div { display: flex; align-items: center; gap: 8px; }
+    .pn { flex: none; width: 20px; font-family: 'Orbitron', sans-serif; font-size: 0.55rem; font-weight: 900; font-style: italic; }
+    .pn.p1 { color: var(--gold); } .pn.p2 { color: var(--silver); } .pn.p3 { color: var(--bronze); }
+
+    /* Barras horizontales */
+    .hbars { display: flex; flex-direction: column; gap: 8px; }
+    .hbar { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 10px; font-size: 0.9rem; }
+    .hbar .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hbar .track { height: 12px; position: relative; }
+    .hbar .fill { height: 100%; border-radius: 0 4px 4px 0; background: var(--f1-red); min-width: 2px; }
+    .hbar.me .n { color: #fff; font-weight: 700; }
+    .hbar:not(.me) .fill { background: #6b1a19; }
+    .hbar .val { text-align: right; font-family: 'Orbitron', sans-serif; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+    .hbar.win .val::after { content: " 🏁"; }
+
+    /* Piloto con color de equipo */
+    .drv { display: inline-flex; align-items: center; gap: 8px; }
+    .drv i { width: 4px; height: 16px; border-radius: 2px; flex: none; }
+    .tbl tr.out td { color: #6a6a78; }
+    .tbl tr.top td.pos-cell { font-weight: 700; }
+    .tbl tr.hl td { background: rgba(255,212,0,0.08); }
+
+    /* Gráfico de evolución */
+    .chart-box { position: relative; width: 100%; }
+    .chart-box svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart-box .grid line { stroke: #26262f; stroke-width: 1; }
+    .chart-box .axis text { fill: var(--muted); font-size: 10px; font-family: 'Titillium Web', sans-serif; }
+    .chart-box .series path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; transition: opacity .15s; }
+    .chart-box .series path.me { stroke-width: 3.5; }
+    .chart-box.focus .series path { opacity: 0.18; }
+    .chart-box.focus .series path.on { opacity: 1; stroke-width: 3.5; }
+    .chart-tip {
+      position: absolute; pointer-events: none; display: none; z-index: 5; min-width: 150px;
+      background: rgba(10,10,13,0.96); border: 1px solid var(--f1-border); border-radius: 6px; padding: 8px 10px;
+      font-size: 0.8rem; box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+    }
+    .chart-tip .t { font-family: 'Orbitron', sans-serif; font-size: 0.55rem; letter-spacing: 1.5px; text-transform: uppercase; color: #fff; margin-bottom: 6px; }
+    .chart-tip .r { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 6px; align-items: center; line-height: 1.5; }
+    .chart-tip .r span.sw { width: 10px; height: 3px; border-radius: 2px; }
+    .chart-tip .r .pts { text-align: right; font-variant-numeric: tabular-nums; color: #fff; }
+    .chart-tip .r .inc { text-align: right; color: var(--muted); font-size: 0.72rem; min-width: 30px; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
+    .legend button {
+      display: inline-flex; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; padding: 2px 0;
+      color: var(--text-2); font-family: 'Titillium Web', sans-serif; font-size: 0.85rem;
+    }
+    .legend button:hover, .legend button.on { color: #fff; }
+    .legend .sw { width: 14px; height: 3px; border-radius: 2px; }
+
+    /* Estadísticas */
+    .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .tile {
+      background: linear-gradient(160deg, var(--f1-card-bg-2), var(--f1-card-bg)); border: 1px solid var(--f1-border);
+      border-left: 4px solid var(--f1-red); border-radius: 4px 12px 4px 4px; padding: 14px 16px;
+    }
+    .tile .k { font-family: 'Orbitron', sans-serif; font-size: 0.52rem; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+    .tile .v { font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1.5rem; margin: 6px 0 2px; }
+    .tile .s { color: var(--text-2); font-size: 0.85rem; }
+    .heat td.hc { text-align: center; font-variant-numeric: tabular-nums; font-size: 0.85rem; min-width: 46px; }
+    .heat td.hc small { display: block; font-size: 0.62rem; opacity: 0.75; }
+    .heat th.rot { text-align: center; }
+    .heat-legend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.75rem; color: var(--muted); }
+    .heat-legend .ramp { width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #1d1418, #e10600); }
+
+    /* ---------- Animaciones ---------- */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes popIn { from { opacity: 0; transform: scale(0.94) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+    @keyframes speed { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 500px)); } }
+    @keyframes shine { 0%, 60% { left: -60%; } 100% { left: 130%; } }
+    @keyframes sweep { 0%, 100% { transform: translateX(-60%); } 50% { transform: translateX(60%); } }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= ARRANQUE ================= -->
+  <div id="boot-screen"><img src="icons/icon-192.png" alt=""><div class="spinner"></div><span id="bootMsg">Arrancando motores...</span></div>
+
+  <!-- ================= LOGIN ================= -->
+  <div id="login-screen">
+    <div class="speed-lines"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="box">
+      <div class="login-logo"><span>BERCIAL · 2027</span></div>
+      <h2 style="color:var(--f1-red); margin:0 0 20px 0">F1 LOGIN</h2>
+      <p class="box-sub">Acceso a boxes</p>
+      <form id="loginForm" onsubmit="event.preventDefault(); login();">
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+          <input type="text" id="user" placeholder="PILOTO" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+        </div>
+        <div class="input-wrap">
+          <svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <input type="password" id="pass" placeholder="PASSWORD" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn-submit" id="loginBtn">INGRESAR</button>
+      </form>
+      <p id="login-msg"></p>
+    </div>
+  </div>
+
+  <!-- ================= ÉXITO ================= -->
+  <div id="success-screen">
+    <div class="box">
+      <div class="result-icon ok">✓</div>
+      <h2 style="color:var(--green); margin:0">SENT</h2>
+      <p class="box-text">Tu pronóstico se ha guardado correctamente.</p>
+      <button type="button" class="btn-outline" onclick="cerrarOverlays(); showTab('dash');">VER CLASIFICACIÓN</button><br>
+      <button type="button" class="btn-ghost" onclick="cerrarOverlays()">Volver al pronóstico</button>
+      <div class="checker"></div>
+    </div>
+  </div>
+
+  <!-- ================= FUERA DE TIEMPO ================= -->
+  <div id="error-time-screen">
+    <div class="box">
+      <div class="result-icon ko">✕</div>
+      <h2 style="color:var(--f1-red); margin:0">TIEMPO AGOTADO</h2>
+      <p class="box-text">Has enviado los datos pasada la hora límite, no se han registrado en el excel.</p>
+      <button type="button" class="btn-outline" onclick="cerrarOverlays(); showTab('dash');">VER CLASIFICACIÓN</button>
+    </div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- ================= APP ================= -->
+  <div id="main-content">
+    <header>
+      <div class="checker"></div>
+      <div class="head-inner">
+        <h1>F1 2027 Bercial</h1>
+        <div class="user-bar">
+          <span class="user-chip" id="userChip"></span>
+          <button type="button" class="btn-logout" title="Cerrar sesión" aria-label="Cerrar sesión" onclick="logout()">
+            <svg viewBox="0 0 24 24"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="gp-wrap">
+      <div class="gp-label">Grand Prix</div>
+      <div class="gp-title" id="gpTitle"></div>
+      <div class="deadline" id="deadline"></div>
+    </div>
+
+    <nav class="tabs">
+      <button type="button" class="tab-btn active" id="tabBtn-bet" onclick="showTab('bet')">Pronóstico</button>
+      <button type="button" class="tab-btn" id="tabBtn-dash" onclick="showTab('dash')">Clasificación</button>
+    </nav>
+
+    <!-- ===== Pestaña: Clasificación (dashboard integrado) ===== -->
+    <div class="tab-panel" id="tab-dash">
+      <div class="dash">
+        <nav class="subtabs" role="tablist">
+          <button type="button" class="subtab active" data-sub="general">General</button>
+          <button type="button" class="subtab" data-sub="gp">Por GP</button>
+          <button type="button" class="subtab" data-sub="res">Resultados</button>
+          <button type="button" class="subtab" data-sub="stats">Estadísticas</button>
+        </nav>
+
+        <div id="dashState" class="dash-state"><div class="spinner"></div>Cargando clasificación...</div>
+
+        <div id="dashBody" style="display:none">
+          <!-- General -->
+          <section class="subpanel active" id="sub-general">
+            <div class="top3" id="top3"></div>
+            <div class="dash-grid">
+              <div class="card">
+                <div class="card-title">Clasificación general <span class="sub" id="genSub"></span></div>
+                <div class="tbl-wrap"><table class="tbl" id="genTable"></table></div>
+              </div>
+              <div class="card">
+                <div class="card-title">Evolución del campeonato <span class="sub">Puntos acumulados</span></div>
+                <div class="chart-box" id="evoChart"></div>
+                <div class="legend" id="evoLegend"></div>
+              </div>
+            </div>
+            <div class="card" id="seasonCard" style="display:none; margin-top:18px">
+              <div class="card-title">Apuestas de temporada</div>
+              <div class="tbl-wrap"><table class="tbl" id="seasonTable"></table></div>
+            </div>
+          </section>
+
+          <!-- Por GP -->
+          <section class="subpanel" id="sub-gp">
+            <div class="toolbar">
+              <select id="gpSelect" aria-label="Gran Premio"></select>
+              <span id="gpBadge"></span>
+            </div>
+            <div class="dash-grid">
+              <div class="card">
+                <div class="card-title">Puntos del GP</div>
+                <div class="hbars" id="gpBars"></div>
+              </div>
+              <div class="card">
+                <div class="card-title">Resultado del GP <span class="sub">Según tablas oficiales</span></div>
+                <div id="gpKeys"></div>
+              </div>
+            </div>
+            <div class="card" style="margin-top:18px">
+              <div class="card-title">Apuestas de cada jugador <span class="sub">En verde, las que puntúan</span></div>
+              <div class="tbl-wrap"><table class="tbl" id="gpTable"></table></div>
+            </div>
+          </section>
+
+          <!-- Resultados oficiales -->
+          <section class="subpanel" id="sub-res">
+            <div class="toolbar">
+              <select id="resSelect" aria-label="Gran Premio"></select>
+              <div class="chips" id="resChips"></div>
+            </div>
+            <div class="card">
+              <div class="card-title" id="resTitle">Resultados</div>
+              <div class="tbl-wrap" id="resTable"></div>
+            </div>
+          </section>
+
+          <!-- Estadísticas -->
+          <section class="subpanel" id="sub-stats">
+            <div class="tiles" id="statTiles"></div>
+            <div class="card">
+              <div class="card-title">Puntos por categoría <span class="sub">Puntos · nº de aciertos</span></div>
+              <div class="tbl-wrap"><table class="tbl heat" id="catHeat"></table></div>
+              <div class="heat-legend"><span>0</span><span class="ramp"></span><span>máx.</span></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Puntos por GP</div>
+              <div class="tbl-wrap"><table class="tbl heat" id="gpHeat"></table></div>
+            </div>
+            <div class="card">
+              <div class="card-title">Resumen por jugador</div>
+              <div class="tbl-wrap"><table class="tbl" id="playerStats"></table></div>
+            </div>
+          </section>
+
+          <p class="updated" id="dashUpdated"></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Pestaña: Pronóstico ===== -->
+    <div class="tab-panel active" id="tab-bet">
+    <div class="container">
+      <div class="closed-banner" id="closedBanner">Plazo cerrado · ya no se pueden modificar los pronósticos</div>
+      <form id="betForm" onsubmit="event.preventDefault(); enviar();">
+
+        <div class="section">
+          <h3><span class="sec-num">01</span> Qualy &amp; Race <span class="sec-tag">SECTOR 1</span></h3>
+          <div class="grid-2">
+            <div class="form-group"><label>P10 Carrera</label><select name="p10_carrera" class="p-sel" required></select></div>
+            <div class="form-group"><label>P10 Clasificación</label><select name="p10_clasificacion" class="p-sel" required></select></div>
+          </div>
+          <div class="form-group">
+            <label>Podium</label>
+            <div class="grid-3" data-podio="podium">
+              <div class="podium-slot"><span class="pos-tag">P1</span><select name="podium_1" class="p-sel" required aria-label="Podio P1"></select></div>
+              <div class="podium-slot"><span class="pos-tag">P2</span><select name="podium_2" class="p-sel" required aria-label="Podio P2"></select></div>
+              <div class="podium-slot"><span class="pos-tag">P3</span><select name="podium_3" class="p-sel" required aria-label="Podio P3"></select></div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group"><label>Vuelta Rápida</label><select name="vuelta_rapida" class="p-sel" required></select></div>
+            <div class="form-group"><label>DNF</label><select name="dnf" class="p-sel" required></select></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h3><span class="sec-num">02</span> Dynamics <span class="sec-tag">SECTOR 2</span></h3>
+          <div class="grid-2">
+            <div class="form-group"><label>Más Posiciones Ganadas</label><select name="pos_ganadas" class="p-sel" required></select></div>
+            <div class="form-group"><label>Más Posiciones Perdidas</label><select name="pos_perdidas" class="p-sel" required></select></div>
+          </div>
+          <div class="form-group">
+            <label>1 VS 1 (H2H)</label>
+            <select name="h2h" id="h2hSel" required></select>
+          </div>
+          <div class="form-group"><label>Parada más larga (Equipo)</label>
+            <select name="parada_larga" id="teamSel" required></select>
+          </div>
+        </div>
+
+          <!-- Se muestra solo si la carrera activa tiene sprint (App!B2) -->
+          <div class="section sprint" id="sprintSection" style="display:none">
+            <h3><span class="sec-num">03</span> Sprint Session <span class="sec-tag">SECTOR 3</span></h3>
+            <div class="form-group">
+              <label>Podium Sprint</label>
+              <div class="grid-3" data-podio="podium_sprint">
+                <div class="podium-slot"><span class="pos-tag">P1</span><select name="podium_sprint_1" class="p-sel" aria-label="Podio Sprint P1"></select></div>
+                <div class="podium-slot"><span class="pos-tag">P2</span><select name="podium_sprint_2" class="p-sel" aria-label="Podio Sprint P2"></select></div>
+                <div class="podium-slot"><span class="pos-tag">P3</span><select name="podium_sprint_3" class="p-sel" aria-label="Podio Sprint P3"></select></div>
+              </div>
+            </div>
+            <div class="form-group"><label>Más Posiciones Ganadas</label><select name="ganadas_sprint" class="p-sel"></select></div>
+          </div>
+
+        <button type="submit" class="btn-submit" id="subBtn">ENVIAR PRONÓSTICO</button>
+      </form>
+    </div>
+    </div>
+    <footer>Lights out and away we go</footer>
+  </div>
+
+  <script>
+    // ================================================================
+    //  DATOS QUE VIENEN DEL SERVIDOR (doGet)
+    // ================================================================
+    // ================================================================
+    //  👉 CONFIGURACIÓN: pega aquí la URL de tu Apps Script
+    //  (Implementar → Gestionar implementaciones → "URL de la aplicación web", acaba en /exec)
+    // ================================================================
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyT_0wnl_1xaGR2U6jkeWDy_dlnp_o1Khw3A9gtJBtablGS3eRjgcVJ3mth82HW_270gg/exec';
+
+    const CLAVE_TOKEN = 'f1bercial_token';
+    let TOKEN = null;     // sesión guardada en el móvil
+    let CFG = null;       // carrera activa, sprint, 1 vs 1...
+    let PILOTOS = [];
+    let LIMITE = null;
+    let ultimaSync = 0;
+    const PODIOS = ['podium', 'podium_sprint'];
+
+    const TEAM_COLORS = {
+      'alpine': '#ff87bc', 'aston martin': '#229971', 'ferrari': '#e8002d', 'haas f1 team': '#b6babd', 'haas': '#b6babd',
+      'audi': '#bb2c25', 'kick sauber': '#52e252', 'sauber': '#52e252', 'mclaren': '#ff8000', 'mercedes': '#27f4d2',
+      'racing bulls': '#6692ff', 'rb': '#6692ff', 'red bull racing': '#3671c6', 'red bull': '#3671c6',
+      'williams': '#64c4ff', 'cadillac': '#c9a227'
+    };
+    const SERIES = ['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'];
+
+    let yo = "";
+    let DASH = null;           // datos crudos de getDashboard
+    let M = null;              // modelo calculado
+    let dashLoading = false;
+    const TABLAS_CACHE = {};   // gp -> tablas oficiales
+    let resTabla = 'resultados';
+
+    // ================================================================
+    //  UTILIDADES
+    // ================================================================
+    const $ = (id) => document.getElementById(id);
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+    function fmt(n) { return (Math.round(n * 10) / 10).toLocaleString('es-ES'); }
+    function toast(msg, ms) {
+      const t = $('toast'); t.textContent = msg; t.classList.add('show');
+      clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), ms || 4000);
+    }
+    function pilotoInfo(abr) { return PILOTOS.find(p => p.abr === String(abr).toUpperCase()); }
+    function teamColor(team) { return TEAM_COLORS[String(team || '').toLowerCase()] || '#5f5f6c'; }
+    function colorJugador(j) {
+      const i = M ? M.jugadores.indexOf(j) : -1;
+      return i >= 0 && i < SERIES.length ? cssVar(SERIES[i]) : '#8b8b99';
+    }
+    function abrevGP(gp) {
+      const especiales = {
+        'Australia': 'AUS', 'Austria': 'AUT', 'China': 'CHN', 'Japón': 'JPN', 'Bahrain': 'BHR', 'Baréin': 'BHR',
+        'Arabia Saudi': 'SAU', 'Arabia Saudí': 'SAU', 'Miami': 'MIA', 'Canada': 'CAN', 'Canadá': 'CAN', 'Monaco': 'MON', 'Mónaco': 'MON',
+        'Barcelona': 'BCN', 'España': 'ESP', 'Madrid': 'MAD', 'Portugal': 'POR', 'Gran Bretaña': 'GBR', 'Bélgica': 'BEL',
+        'Hungría': 'HUN', 'Holanda': 'NED', 'Países Bajos': 'NED', 'Italia': 'ITA', 'Azerbaiyán': 'AZE', 'Turquía': 'TUR',
+        'Singapur': 'SGP', 'Estados Unidos': 'USA', 'México': 'MEX', 'Brasil': 'BRA', 'Las Vegas': 'LVG', 'Catar': 'QAT', 'Qatar': 'QAT', 'Abu Dhabi': 'ABU'
+      };
+      if (especiales[gp]) return especiales[gp];
+      return gp.normalize('NFD').replace(/[̀-ͯ]/g, '').substring(0, 3).toUpperCase();
+    }
+    // ================================================================
+    //  API (Apps Script)
+    // ================================================================
+    // Se envía como text/plain para que el navegador no haga la petición previa CORS
+    // y sin cookies (credentials: 'omit'): da igual qué cuentas de Google haya en el móvil.
+    async function api(accion, extra) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(Object.assign({ accion, token: TOKEN }, extra || {})),
+        credentials: 'omit',
+        redirect: 'follow'
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      if (d && d.error === 'NOAUTH' && accion !== 'login') {
+        sesionCaducada();
+        const e = new Error('NOAUTH'); e.noauth = true; throw e;
+      }
+      return d;
+    }
+
+    function guardarToken(t) {
+      TOKEN = t;
+      try { t ? localStorage.setItem(CLAVE_TOKEN, t) : localStorage.removeItem(CLAVE_TOKEN); } catch (e) { /* modo privado */ }
+    }
+    function leerToken() {
+      try { return localStorage.getItem(CLAVE_TOKEN); } catch (e) { return null; }
+    }
+
+    // ================================================================
+    //  NAVEGACIÓN
+    // ================================================================
+    function showTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      $('tab-' + tab).classList.add('active');
+      $('tabBtn-' + tab).classList.add('active');
+      if (tab === 'dash') {
+        if (!DASH) cargarDashboard(false);
+        else requestAnimationFrame(renderEvolucion); // el gráfico necesita el ancho real
+      }
+    }
+
+    function showSub(sub) {
+      document.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.dataset.sub === sub));
+      document.querySelectorAll('.subpanel').forEach(p => p.classList.toggle('active', p.id === 'sub-' + sub));
+      if (!M) return;
+      if (sub === 'general') requestAnimationFrame(renderEvolucion);
+      if (sub === 'gp') renderGP();
+      if (sub === 'res') renderResultados();
+    }
+
+    function cerrarOverlays() {
+      $('success-screen').style.display = 'none';
+      $('error-time-screen').style.display = 'none';
+      const btn = $('subBtn'); btn.disabled = plazoCerrado(); btn.innerText = "ENVIAR PRONÓSTICO";
+    }
+
+    function logout() {
+      if (TOKEN) api('logout').catch(() => {}); // se borra también en el servidor
+      salirAlLogin('');
+    }
+
+    /** El servidor ha dicho que la sesión ya no vale (caducada, contraseña cambiada...). */
+    function sesionCaducada() {
+      if (!TOKEN) return;
+      salirAlLogin('Tu sesión ha caducado. Vuelve a entrar.');
+    }
+
+    function salirAlLogin(msg) {
+      guardarToken(null);
+      yo = ""; CFG = null; DASH = null; M = null;
+      for (const k in TABLAS_CACHE) delete TABLAS_CACHE[k];
+      $('boot-screen').style.display = 'none';
+      $('login-msg').innerText = msg || '';
+      cerrarOverlays();
+      $('main-content').style.display = 'none';
+      $('login-screen').style.display = 'flex';
+      $('pass').value = '';
+      $('loginBtn').disabled = false;
+      $('betForm').reset();
+      $('dashState').style.display = 'flex';
+      $('dashState').innerHTML = '<div class="spinner"></div>Cargando clasificación...';
+      $('dashBody').style.display = 'none';
+      showTab('bet');
+    }
+
+    // ================================================================
+    //  PLAZO
+    // ================================================================
+    function plazoCerrado() { return !LIMITE || Date.now() > LIMITE.getTime(); }
+
+    function pintarPlazo() {
+      const el = $('deadline');
+      if (!LIMITE) { el.textContent = ''; return; }
+      const cuando = LIMITE.toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const ms = LIMITE.getTime() - Date.now();
+      if (ms <= 0) {
+        el.className = 'deadline closed';
+        el.innerHTML = 'Apuestas <b>cerradas</b> · ' + esc(cuando);
+      } else {
+        const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.floor(ms % 36e5 / 6e4);
+        const resto = d > 0 ? `${d}d ${h}h` : (h > 0 ? `${h}h ${m}min` : `${m}min`);
+        el.className = 'deadline';
+        el.innerHTML = 'Cierre · ' + esc(cuando) + ' · quedan <b>' + resto + '</b>';
+      }
+      const cerrado = ms <= 0;
+      $('closedBanner').style.display = cerrado ? 'block' : 'none';
+      if (cerrado) $('subBtn').disabled = true;
+    }
+
+    // ================================================================
+    //  LOGIN
+    // ================================================================
+    function login() {
+      const u = $('user').value.trim();
+      const p = $('pass').value.trim();
+      if (!u || !p) return;
+      if (!apiConfigurada()) return;
+      $('loginBtn').disabled = true;
+      $('login-msg').innerText = "Cargando datos...";
+
+      api('login', { usuario: u, password: p }).then(res => {
+        if (!res || !res.ok) {
+          let msg = 'ERROR DE ACCESO';
+          if (res && res.error === 'BLOQUEADO') msg = `DEMASIADOS INTENTOS. ESPERA ${res.minutos || 15} MINUTOS`;
+          else if (res && res.error === 'CREDENCIALES' && res.restantes != null && res.restantes <= 2) msg = `ERROR DE ACCESO · TE QUEDAN ${res.restantes} INTENTOS`;
+          else if (res && res.error === 'SERVIDOR') msg = 'ERROR EN EL SERVIDOR. INTÉNTALO MÁS TARDE';
+          $('login-msg').innerText = msg;
+          $('loginBtn').disabled = false;
+          return;
+        }
+        guardarToken(res.token);
+        $('pass').value = '';
+        entrarEnApp(res);
+      }).catch(err => {
+        $('login-msg').innerText = "SIN CONEXIÓN. INTÉNTALO DE NUEVO";
+        $('loginBtn').disabled = false;
+        console.error(err);
+      });
+    }
+
+    function apiConfigurada() {
+      if (/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec$/.test(API_URL)) return true;
+      $('boot-screen').style.display = 'none';
+      $('login-msg').innerText = 'FALTA CONFIGURAR LA URL DEL APPS SCRIPT (API_URL)';
+      return false;
+    }
+
+    /** Arranque: si hay sesión guardada, se entra directamente sin pedir contraseña. */
+    function arrancar() {
+      TOKEN = leerToken();
+      if (!TOKEN || !apiConfigurada()) { $('boot-screen').style.display = 'none'; return; }
+      $('bootMsg').textContent = 'Arrancando motores...';
+      api('sesion').then(res => {
+        if (res && res.ok) entrarEnApp(res);
+        else salirAlLogin('');
+      }).catch(err => {
+        if (err.noauth) return; // ya se ha mostrado el login
+        console.error(err);
+        $('bootMsg').innerHTML = 'Sin conexión<br><button class="btn-outline" onclick="arrancar()">Reintentar</button>';
+      });
+    }
+
+    /** Aplica los datos de la sesión (carrera activa, pilotos, pronóstico) y muestra la app. */
+    function entrarEnApp(res) {
+      yo = res.nombre;
+      aplicarConfig(res, true);
+      $('userChip').textContent = res.nombre;
+      $('login-msg').innerText = "";
+      $('loginBtn').disabled = false;
+      $('boot-screen').style.display = 'none';
+      $('login-screen').style.display = 'none';
+      $('main-content').style.display = 'flex';
+      cargarDashboard(false); // se precarga en segundo plano
+    }
+
+    function aplicarConfig(res, rellenar) {
+      CFG = res;
+      ultimaSync = Date.now();
+      PILOTOS = Array.isArray(res.pilotos) ? res.pilotos : [];
+      LIMITE = res.limite ? new Date(res.limite) : null;
+      $('gpTitle').textContent = res.carrera || '';
+
+      // Sector Sprint solo si la carrera tiene sprint
+      $('sprintSection').style.display = res.sprint ? '' : 'none';
+      $('sprintSection').querySelectorAll('select').forEach(s => s.disabled = !res.sprint);
+
+      if (rellenar) {
+        $('betForm').reset();
+        poblarSelects();
+        $('h2hSel').innerHTML = '<option value="">-- SELECCIONA --</option>' +
+          (res.h2h || []).map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+        rellenarFormulario(res.pronostico || {});
+      }
+      $('subBtn').innerText = "ENVIAR PRONÓSTICO";
+      $('subBtn').disabled = false;
+      pintarPlazo();
+    }
+
+    /** Al volver a abrir la app (estaba en segundo plano) se refrescan los datos. */
+    function alVolver() {
+      if (document.visibilityState !== 'visible' || !TOKEN || !CFG) return;
+      if (Date.now() - ultimaSync < 5 * 60 * 1000) { pintarPlazo(); return; }
+      api('sesion').then(res => {
+        if (!res || !res.ok) return;
+        // Si ha cambiado la carrera activa se recarga el formulario; si no, se respeta lo que estés rellenando
+        aplicarConfig(res, res.carrera !== CFG.carrera);
+        if (DASH) recargarDashboard(true);
+      }).catch(err => console.error(err));
+    }
+
+    function rellenarFormulario(pron) {
+      const form = $('betForm');
+      for (const key in pron) {
+        const val = pron[key];
+        if (val === '' || val == null) continue;
+        if (PODIOS.includes(key)) {
+          String(val).split(',').map(s => s.trim().toUpperCase()).forEach((abr, i) => {
+            const sel = form.elements[key + '_' + (i + 1)];
+            if (sel) sel.value = abr;
+          });
+        } else if (form.elements[key]) {
+          form.elements[key].value = val;
+        }
+      }
+    }
+
+    // ================================================================
+    //  FORMULARIO
+    // ================================================================
+    function poblarSelects() {
+      const ordenados = PILOTOS.slice().sort((a, b) => a.abr.localeCompare(b.abr));
+      let h = '<option value="">-- SELECT --</option>';
+      ordenados.forEach(p => {
+        const apellido = String(p.nombre || '').split(' ').slice(1).join(' ') || p.nombre;
+        h += `<option value="${esc(p.abr)}">${esc(p.abr)}${apellido ? ' · ' + esc(apellido) : ''}</option>`;
+      });
+      document.querySelectorAll('.p-sel').forEach(s => {
+        s.innerHTML = s.closest('.podium-slot') ? h.replace('-- SELECT --', '—') : h;
+      });
+
+      const equipos = [...new Set(PILOTOS.map(p => p.equipo).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      $('teamSel').innerHTML = '<option value="">-- SELECCIONA --</option>' +
+        equipos.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
+    }
+
+    /** Lee los 3 selectores de un podio. Devuelve {valores, error}. */
+    function leerPodio(form, base, obligatorio) {
+      const sels = [1, 2, 3].map(i => form.elements[base + '_' + i]).filter(Boolean);
+      sels.forEach(s => s.classList.remove('invalid'));
+      if (!sels.length) return { valores: null };
+      const valores = sels.map(s => s.value);
+      const llenos = valores.filter(Boolean);
+      if (!obligatorio && llenos.length === 0) return { valores: ['', '', ''] };
+      if (llenos.length !== 3) {
+        sels.filter(s => !s.value).forEach(s => s.classList.add('invalid'));
+        return { error: 'Completa los 3 puestos del ' + (base === 'podium' ? 'podio' : 'podio sprint') + '.' };
+      }
+      if (new Set(llenos).size !== 3) {
+        sels.forEach(s => { if (valores.filter(v => v === s.value).length > 1) s.classList.add('invalid'); });
+        return { error: 'No puedes repetir piloto en el ' + (base === 'podium' ? 'podio' : 'podio sprint') + '.' };
+      }
+      return { valores };
+    }
+
+    function enviar() {
+      if (plazoCerrado()) { $('error-time-screen').style.display = 'flex'; return; }
+      const btn = $('subBtn');
+      const form = $('betForm');
+
+      const podio = leerPodio(form, 'podium', true);
+      if (podio.error) { toast(podio.error); return; }
+      const podioS = leerPodio(form, 'podium_sprint', false);
+      if (podioS.error) { toast(podioS.error); return; }
+
+      btn.disabled = true; btn.innerText = "ENVIANDO...";
+
+      const d = {
+        p10_clasificacion: form.p10_clasificacion.value, p10_carrera: form.p10_carrera.value,
+        podium: podio.valores, // el servidor lo guarda como "VER, NOR, STR"
+        vuelta_rapida: form.vuelta_rapida.value, dnf: form.dnf.value,
+        pos_ganadas: form.pos_ganadas.value, pos_perdidas: form.pos_perdidas.value,
+        h2h: form.h2h.value, parada_larga: form.parada_larga.value
+      };
+      if (CFG && CFG.sprint && podioS.valores) {
+        d.podium_sprint = podioS.valores;
+        d.ganadas_sprint = form.ganadas_sprint ? form.ganadas_sprint.value : '';
+      }
+
+      api('apostar', { datos: d }).then(res => {
+        const r = res && res.ok ? res.resultado : (res && res.mensaje ? 'Error: ' + res.mensaje : 'Error desconocido');
+        if (r === "OK") {
+          $('success-screen').style.display = 'flex';
+        } else if (r === "EXPIRED") {
+          $('error-time-screen').style.display = 'flex';
+        } else {
+          toast(r || 'Error desconocido', 6000);
+          btn.disabled = false; btn.innerText = "ENVIAR PRONÓSTICO";
+        }
+      }).catch(err => {
+        if (err.noauth) return;
+        toast('No se ha podido conectar con el servidor. Tu pronóstico NO se ha guardado, inténtalo de nuevo.', 7000);
+        btn.disabled = false; btn.innerText = "ENVIAR PRONÓSTICO";
+        console.error(err);
+      });
+    }
+
+    // ================================================================
+    //  DASHBOARD · CARGA
+    // ================================================================
+    function cargarDashboard(mostrarSpinner) {
+      if (dashLoading) return;
+      dashLoading = true;
+      if (mostrarSpinner || !DASH) {
+        $('dashState').style.display = 'flex';
+        $('dashState').innerHTML = '<div class="spinner"></div>Cargando clasificación...';
+      }
+      api('dashboard').then(res => {
+        dashLoading = false;
+        if (!res || !res.ok) throw new Error(res && res.mensaje || 'Respuesta no válida');
+        const d = res.datos;
+        DASH = d; M = calcularModelo(d);
+        $('dashState').style.display = 'none';
+        $('dashBody').style.display = 'block';
+        poblarSelectoresGP();
+        renderTodo();
+      }).catch(err => {
+        dashLoading = false;
+        if (err.noauth) return;
+        console.error(err);
+        if (DASH) { $('dashBody').style.display = 'block'; return; } // se mantienen los datos anteriores
+        $('dashState').style.display = 'flex';
+        $('dashState').innerHTML = 'No se ha podido cargar la clasificación.<button class="btn-outline" onclick="cargarDashboard(true)">Reintentar</button>';
+      });
+    }
+
+    function renderTodo() {
+      renderGeneral();
+      renderStats();
+      const sub = (document.querySelector('.subtab.active') || {}).dataset;
+      if (sub && sub.sub === 'gp') renderGP();
+      if (sub && sub.sub === 'res') renderResultados();
+      const f = new Date(DASH.actualizado);
+      $('dashUpdated').innerHTML = 'Datos de ' + esc(f.toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) +
+        ' · <button onclick="recargarDashboard()">Actualizar</button>';
+    }
+
+    /** silencioso = true: se actualiza en segundo plano sin quitar lo que se está viendo. */
+    function recargarDashboard(silencioso) {
+      for (const k in TABLAS_CACHE) delete TABLAS_CACHE[k];
+      if (!silencioso) { DASH = null; M = null; $('dashBody').style.display = 'none'; }
+      cargarDashboard(!silencioso);
+    }
+
+    // ================================================================
+    //  DASHBOARD · MODELO (todo se calcula aquí a partir de Base de datos)
+    // ================================================================
+    function calcularModelo(d) {
+      const carreras = d.carreras, jugadores = d.jugadores;
+      const fila = {};                         // "jugador|carrera" -> fila
+      d.filas.forEach(f => fila[f.j + '|' + f.c] = f);
+
+      const bonus = {};                        // puntos de apuestas de temporada
+      (d.campeonato.filas || []).forEach(f => bonus[f.j] = (bonus[f.j] || 0) + (f.puntos || 0));
+
+      const pts = {}, acum = {};
+      jugadores.forEach(j => {
+        pts[j] = carreras.map(c => fila[j + '|' + c] ? fila[j + '|' + c].t : 0);
+        let s = 0; acum[j] = pts[j].map(v => (s += v));
+      });
+
+      // Ganadores de cada GP (empates cuentan para todos)
+      const ganadores = carreras.map((c, i) => {
+        const max = Math.max(...jugadores.map(j => pts[j][i]));
+        return max > 0 ? jugadores.filter(j => pts[j][i] === max) : [];
+      });
+      const victorias = {}; jugadores.forEach(j => victorias[j] = 0);
+      ganadores.forEach(g => g.forEach(j => victorias[j]++));
+
+      // Ranking tras la carrera i (con empates)
+      function ranking(i) {
+        const lista = jugadores.map(j => ({ j, t: (i >= 0 ? acum[j][i] : 0) + (bonus[j] || 0) }));
+        lista.sort((a, b) => b.t - a.t || a.j.localeCompare(b.j));
+        lista.forEach((x, k) => x.pos = (k > 0 && x.t === lista[k - 1].t) ? lista[k - 1].pos : k + 1);
+        return lista;
+      }
+      const n = carreras.length;
+      const actual = ranking(n - 1);
+      const previo = n > 1 ? ranking(n - 2) : null;
+      const posPrevia = {}; if (previo) previo.forEach(x => posPrevia[x.j] = x.pos);
+
+      return { carreras, jugadores, fila, pts, acum, bonus, ganadores, victorias, actual, posPrevia, ultima: carreras[n - 1] };
+    }
+
+    // ================================================================
+    //  GENERAL
+    // ================================================================
+    function renderGeneral() {
+      const r = M.actual;
+      const lider = r.length ? r[0].t : 0;
+
+      // Podio
+      const orden = [1, 0, 2].map(k => r[k]).filter(Boolean);
+      $('top3').innerHTML = orden.map(x => `
+        <div class="top3-card p${x.pos <= 3 ? x.pos : 3}">
+          <div class="top3-pos">P${x.pos}</div>
+          <div class="top3-name">${esc(x.j)}${x.j === yo ? '<span class="badge me">TÚ</span>' : ''}</div>
+          <div class="top3-pts"><b>${fmt(x.t)}</b> PTS</div>
+        </div>`).join('');
+
+      // Tabla
+      $('genSub').textContent = M.carreras.length + ' GP disputados';
+      const iU = M.carreras.length - 1;
+      let h = `<thead><tr><th>Pos</th><th></th><th>Jugador</th><th class="num hide-sm">Último GP</th><th class="num hide-sm">Victorias</th><th class="num">Total</th><th class="num">Gap</th></tr></thead><tbody>`;
+      r.forEach(x => {
+        const prev = M.posPrevia[x.j];
+        let delta = '<span class="delta eq">–</span>';
+        if (prev != null && prev !== x.pos) {
+          delta = prev > x.pos ? `<span class="delta up" title="Sube ${prev - x.pos}">▲${prev - x.pos}</span>`
+                               : `<span class="delta down" title="Baja ${x.pos - prev}">▼${x.pos - prev}</span>`;
+        }
+        const ult = iU >= 0 ? M.pts[x.j][iU] : 0;
+        const gap = x.t === lider ? '—' : '−' + fmt(lider - x.t);
+        h += `<tr class="${x.j === yo ? 'me' : ''}">
+          <td class="pos">${x.pos}</td><td class="delta">${delta}</td>
+          <td><span class="drv"><i style="background:${colorJugador(x.j)}"></i>${esc(x.j)}</span>${x.j === yo ? '<span class="badge me">TÚ</span>' : ''}</td>
+          <td class="num hide-sm">${fmt(ult)}</td>
+          <td class="num hide-sm">${M.victorias[x.j] || 0}</td>
+          <td class="num total">${fmt(x.t)}</td>
+          <td class="num gap">${gap}</td></tr>`;
+      });
+      $('genTable').innerHTML = h + '</tbody>';
+
+      renderLeyenda();
+      requestAnimationFrame(renderEvolucion);
+      renderTemporada();
+    }
+
+    function renderTemporada() {
+      const c = DASH.campeonato || { columnas: [], filas: [] };
+      const hayDatos = c.filas.some(f => Object.values(f.v).some(Boolean) || f.puntos);
+      $('seasonCard').style.display = hayDatos ? 'block' : 'none';
+      if (!hayDatos) return;
+      let h = '<thead><tr><th>Jugador</th>' + c.columnas.map(n => `<th>${esc(n)}</th>`).join('') + '<th class="num">Puntos</th></tr></thead><tbody>';
+      c.filas.forEach(f => {
+        h += `<tr class="${f.j === yo ? 'me' : ''}"><td>${esc(f.j)}</td>` +
+          c.columnas.map(n => `<td>${esc(f.v[n] || '—')}</td>`).join('') +
+          `<td class="num total">${fmt(f.puntos || 0)}</td></tr>`;
+      });
+      $('seasonTable').innerHTML = h + '</tbody>';
+    }
+
+    // ---------- Gráfico de evolución (SVG propio, sin librerías) ----------
+    let focoJugador = null;
+
+    function renderLeyenda() {
+      $('evoLegend').innerHTML = M.jugadores.map(j =>
+        `<button type="button" data-j="${esc(j)}" class="${focoJugador === j ? 'on' : ''}"><span class="sw" style="background:${colorJugador(j)}"></span>${esc(j)}</button>`).join('');
+      $('evoLegend').querySelectorAll('button').forEach(b => {
+        b.onmouseenter = () => enfocar(b.dataset.j);
+        b.onmouseleave = () => enfocar(focoFijo);
+        b.onclick = () => { focoFijo = (focoFijo === b.dataset.j) ? null : b.dataset.j; enfocar(focoFijo); };
+      });
+    }
+    let focoFijo = null;
+    function enfocar(j) {
+      focoJugador = j;
+      const box = $('evoChart');
+      box.classList.toggle('focus', !!j);
+      box.querySelectorAll('.series path').forEach(p => p.classList.toggle('on', p.dataset.j === j));
+      $('evoLegend').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.j === j));
+    }
+
+    function renderEvolucion() {
+      const box = $('evoChart');
+      if (!M || !box.offsetParent) return; // no visible todavía
+      const W = Math.max(300, box.clientWidth), H = Math.round(Math.min(340, Math.max(240, W * 0.55)));
+      const m = { l: 40, r: 14, t: 12, b: 34 };
+      const pw = W - m.l - m.r, ph = H - m.t - m.b;
+      const n = M.carreras.length;
+      if (!n) { box.innerHTML = '<div class="dash-state">Sin carreras todavía</div>'; return; }
+
+      const maxV = Math.max(10, ...M.jugadores.map(j => M.acum[j][n - 1] || 0));
+      const paso = niceStep(maxV / 4);
+      const yMax = Math.ceil(maxV / paso) * paso;
+      const x = i => m.l + (n === 1 ? pw / 2 : i * pw / (n - 1));
+      const y = v => m.t + ph - (v / yMax) * ph;
+
+      let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolución de puntos acumulados por jugador">`;
+      s += '<g class="grid">';
+      for (let v = 0; v <= yMax; v += paso) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
+      s += '</g><g class="axis">';
+      for (let v = 0; v <= yMax; v += paso) s += `<text x="${m.l - 8}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+      const cada = Math.max(1, Math.ceil(n * 34 / pw));
+      M.carreras.forEach((c, i) => {
+        if ((n - 1 - i) % cada === 0) s += `<text x="${x(i)}" y="${H - 12}" text-anchor="middle">${esc(abrevGP(c))}</text>`;
+      });
+      s += '</g><g class="series">';
+      // El jugador conectado se dibuja el último (encima)
+      const orden = M.jugadores.filter(j => j !== yo).concat(M.jugadores.includes(yo) ? [yo] : []);
+      orden.forEach(j => {
+        const d = M.acum[j].map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+        s += `<path d="${d}" stroke="${colorJugador(j)}" data-j="${esc(j)}" class="${j === yo ? 'me' : ''}"/>`;
+      });
+      s += '</g><line id="evoCross" x1="0" x2="0" y1="' + m.t + '" y2="' + (m.t + ph) + '" stroke="#5f5f6c" stroke-dasharray="3 3" style="display:none"/>';
+      s += '<g id="evoDots"></g>';
+      s += `<rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="transparent" id="evoHit"/>`;
+      s += '</svg><div class="chart-tip" id="evoTip"></div>';
+      box.innerHTML = s;
+      enfocar(focoFijo);
+
+      // Crosshair + tooltip
+      const svg = box.querySelector('svg'), hit = $('evoHit'), tip = $('evoTip'), cross = $('evoCross'), dots = $('evoDots');
+      function mover(ev) {
+        const rect = svg.getBoundingClientRect();
+        const px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - rect.left) * (W / rect.width);
+        const i = n === 1 ? 0 : Math.max(0, Math.min(n - 1, Math.round((px - m.l) / (pw / (n - 1)))));
+        cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.style.display = '';
+        const filas = M.jugadores.map(j => ({ j, v: M.acum[j][i], inc: M.pts[j][i] })).sort((a, b) => b.v - a.v);
+        dots.innerHTML = filas.map(f => `<circle cx="${x(i)}" cy="${y(f.v)}" r="4" fill="${colorJugador(f.j)}" stroke="#15151c" stroke-width="2"/>`).join('');
+        tip.innerHTML = `<div class="t">${esc(M.carreras[i])}</div>` + filas.map(f =>
+          `<div class="r"><span class="sw" style="background:${colorJugador(f.j)}"></span><span${f.j === yo ? ' style="color:#fff;font-weight:700"' : ''}>${esc(f.j)}</span><span class="pts">${fmt(f.v)}</span><span class="inc">+${fmt(f.inc)}</span></div>`).join('');
+        tip.style.display = 'block';
+        const left = x(i) * rect.width / W;
+        const tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(rect.width - tw, left + (left > rect.width / 2 ? -tw - 12 : 12))) + 'px';
+        tip.style.top = '6px';
+      }
+      function salir() { tip.style.display = 'none'; cross.style.display = 'none'; dots.innerHTML = ''; }
+      hit.addEventListener('mousemove', mover);
+      hit.addEventListener('touchstart', mover, { passive: true });
+      hit.addEventListener('touchmove', mover, { passive: true });
+      hit.addEventListener('mouseleave', salir);
+      hit.addEventListener('touchend', () => setTimeout(salir, 1800));
+    }
+    function niceStep(raw) {
+      const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+      return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+    }
+
+    // ================================================================
+    //  POR GP
+    // ================================================================
+    function poblarSelectoresGP() {
+      const opts = M.carreras.slice().reverse().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      ['gpSelect', 'resSelect'].forEach(id => {
+        const sel = $(id), prev = sel.value;
+        sel.innerHTML = opts;
+        if (prev && M.carreras.includes(prev)) sel.value = prev;
+      });
+    }
+
+    function categoriasDe(gp) {
+      const sprint = !!DASH.sprintGP[gp];
+      return DASH.categorias.filter(c => !c.sprint || sprint);
+    }
+
+    function renderGP() {
+      const gp = $('gpSelect').value;
+      if (!gp) return;
+      const i = M.carreras.indexOf(gp);
+      $('gpBadge').innerHTML = DASH.sprintGP[gp] ? '<span class="badge sprint">Sprint</span>' : '';
+
+      // Barras de puntos del GP
+      const lista = M.jugadores.map(j => ({ j, v: M.pts[j][i], f: M.fila[j + '|' + gp] }))
+        .sort((a, b) => b.v - a.v || a.j.localeCompare(b.j));
+      const max = Math.max(1, ...lista.map(x => x.v));
+      const ganadores = M.ganadores[i] || [];
+      $('gpBars').innerHTML = lista.map(x => `
+        <div class="hbar ${x.j === yo ? 'me' : ''} ${ganadores.includes(x.j) ? 'win' : ''}" title="${esc(x.j)}: ${fmt(x.v)} puntos">
+          <span class="n">${esc(x.j)}</span>
+          <span class="track"><span class="fill" style="display:block;width:${(x.v / max * 100).toFixed(1)}%"></span></span>
+          <span class="val">${fmt(x.v)}</span>
+        </div>`).join('');
+
+      // Tabla de apuestas
+      const cats = categoriasDe(gp);
+      let h = '<thead><tr><th class="sticky-col">Jugador</th>' + cats.map(c => `<th title="${esc(c.nombre)}">${esc(c.nombre)}</th>`).join('') + '<th class="num">Total</th></tr></thead><tbody>';
+      lista.forEach(x => {
+        const f = x.f || { e: {}, p: {} };
+        const sinApuesta = !Object.keys(f.e || {}).length;
+        h += `<tr class="${x.j === yo ? 'me' : ''} ${sinApuesta ? 'muted' : ''}"><td class="sticky-col">${esc(x.j)}${sinApuesta ? ' <small>(sin apuesta)</small>' : ''}</td>`;
+        cats.forEach(c => {
+          const e = (f.e || {})[c.id] || '', p = (f.p || {})[c.id] || 0;
+          h += `<td class="${p > 0 ? 'hit' : ''}"><div class="pick"><span class="v">${esc(e || '—')}</span><span class="p">${p > 0 ? '+' + fmt(p) : '0'} pts</span></div></td>`;
+        });
+        h += `<td class="num total">${fmt(x.v)}</td></tr>`;
+      });
+      $('gpTable').innerHTML = h + '</tbody>';
+
+      // Resultado real (tablas oficiales)
+      pedirTablas(gp, $('gpKeys'), t => { if ($('gpSelect').value === gp) $('gpKeys').innerHTML = renderClaves(gp, t); });
+    }
+
+    function pedirTablas(gp, contenedor, cb) {
+      if (TABLAS_CACHE[gp]) { cb(TABLAS_CACHE[gp]); return; }
+      contenedor.innerHTML = '<div class="dash-state" style="padding:24px 0"><div class="spinner"></div>Cargando tablas...</div>';
+      api('tablas', { gp }).then(res => {
+        if (!res || !res.ok) throw new Error(res && res.mensaje || 'Respuesta no válida');
+        TABLAS_CACHE[gp] = res.datos || {};
+        cb(TABLAS_CACHE[gp]);
+      }).catch(err => {
+        if (err.noauth) return;
+        console.error(err);
+        contenedor.innerHTML = '<p class="updated">No se han podido cargar las tablas. <button onclick="renderGP();renderResultados()">Reintentar</button></p>';
+      });
+    }
+
+    // --- Lectura de tablas oficiales ---
+    function normCol(s) { return String(s).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+    function tablaObj(t) {
+      if (!t || !t.rows) return [];
+      const keys = t.cols.map(normCol);
+      return t.rows.map(r => { const o = {}; keys.forEach((k, i) => o[k] = r[i]); return o; });
+    }
+    function num(v) { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : n; }
+    function porPos(filas, pos) { return filas.find(f => num(f.POS) === pos); }
+    function drvHTML(abr, extra) {
+      if (!abr) return '—';
+      const p = pilotoInfo(abr);
+      return `<span class="drv" title="${esc(p ? p.nombre : abr)}"><i style="background:${teamColor(p && p.equipo)}"></i>${esc(abr)}${extra ? ' <small>' + esc(extra) + '</small>' : ''}</span>`;
+    }
+    /** Podio en vertical con P1, P2 y P3 para que el orden se lea siempre bien. */
+    function podioHTML(filas) {
+      return '<div class="vlist">' + [1, 2, 3].map(p => {
+        const f = porPos(filas, p);
+        return `<div><span class="pn p${p}">P${p}</span>${f ? drvHTML(f.DRIVER) : '—'}</div>`;
+      }).join('') + '</div>';
+    }
+    /** Varios valores (empates) uno debajo de otro. */
+    function listaHTML(items, vacio) {
+      return items.length ? '<div class="vlist">' + items.map(x => `<div>${x}</div>`).join('') + '</div>' : (vacio || '—');
+    }
+    function extremos(filas, campo, mayor) {
+      const vals = filas.map(f => num(f[campo])).filter(v => v != null);
+      if (!vals.length) return [];
+      const ref = mayor ? Math.max(...vals) : Math.min(...vals);
+      return filas.filter(f => num(f[campo]) === ref);
+    }
+
+    function renderClaves(gp, t) {
+      const res = tablaObj(t.resultados), grid = tablaObj(t.parrilla), vr = tablaObj(t.vuelta);
+      const pit = tablaObj(t.pitstops), gan = tablaObj(t.ganadas);
+      if (!res.length) return '<p class="updated">Todavía no hay resultados oficiales de este GP.</p>';
+
+      const k = [];
+      const p10 = porPos(res, 10);
+      k.push(['P10 Carrera', p10 ? drvHTML(p10.DRIVER) : '—']);
+      const q10 = porPos(grid, 10);
+      k.push(['P10 Qualy', q10 ? drvHTML(q10.DRIVER) : '—']);
+      k.push(['Podio', podioHTML(res)]);
+
+      // Primer DNF: el piloto con "DNF" que aparece más abajo en la tabla de resultados
+      // (se ordena por la columna ORDEN; si no existe, por el orden de las filas). Siempre uno solo.
+      const dnfs = res.map((f, i) => ({ f, o: num(f.ORDEN) ?? i })).filter(x => /DNF/i.test(x.f.TIMERETIRED || ''));
+      const primero = dnfs.length ? dnfs.reduce((a, x) => (x.o > a.o ? x : a)).f : null;
+      k.push(['Primer DNF', primero ? drvHTML(primero.DRIVER, 'V' + primero.LAPS) : 'Ninguno']);
+
+      const fl = porPos(vr, 1);
+      k.push(['Vuelta rápida', fl ? drvHTML(fl.DRIVER, fl.TIME) : '—']);
+
+      const campoPit = pit.length && pit[0].TIMEMS != null ? 'TIMEMS' : 'TIME';
+      const pl = extremos(pit, campoPit, true);
+      k.push(['Parada más larga', listaHTML(pl.map(f => `<span class="drv"><i style="background:${teamColor(f.TEAM)}"></i>${esc(f.TEAM)} <small>${esc(f.TIME)}s</small></span>`))]);
+
+      const g = extremos(gan, 'DIFERENCIAPOSICIONES', true), pd = extremos(gan, 'DIFERENCIAPOSICIONES', false);
+      k.push(['+ Posiciones', listaHTML(g.map(f => drvHTML(f.DRIVER, '+' + num(f.DIFERENCIAPOSICIONES))))]);
+      k.push(['− Posiciones', listaHTML(pd.map(f => drvHTML(f.DRIVER, String(num(f.DIFERENCIAPOSICIONES)))))]);
+
+      let html = k.map(([n, v]) => `<div class="key"><div class="k">${esc(n)}</div><div class="v">${v}</div></div>`).join('');
+
+      const sp = tablaObj(t.sprint), gs = tablaObj(t.ganadas_sprint);
+      if (sp.length) {
+        html += `<div class="key sprint"><div class="k">Podio Sprint</div><div class="v">${podioHTML(sp)}</div></div>`;
+        const gsm = extremos(gs, 'DIFERENCIAPOSICIONES', true);
+        html += `<div class="key sprint"><div class="k">+ Posiciones Sprint</div><div class="v">${listaHTML(gsm.map(f => drvHTML(f.DRIVER, '+' + num(f.DIFERENCIAPOSICIONES))))}</div></div>`;
+      }
+      return '<div class="keys">' + html + '</div>';
+    }
+
+    // ================================================================
+    //  RESULTADOS OFICIALES
+    // ================================================================
+    const COLS_OCULTAS = ['ORDEN', 'TIMEMS'];
+
+    function renderResultados() {
+      const gp = $('resSelect').value;
+      if (!gp) return;
+      pedirTablas(gp, $('resTable'), t => {
+        if ($('resSelect').value !== gp) return;
+        const disponibles = DASH.tablas.filter(d => t[d.id] && t[d.id].rows.length);
+        if (!disponibles.length) {
+          $('resChips').innerHTML = '';
+          $('resTitle').textContent = 'Resultados';
+          $('resTable').innerHTML = '<p class="updated">Todavía no hay resultados oficiales de este GP.</p>';
+          return;
+        }
+        if (!disponibles.some(d => d.id === resTabla)) resTabla = disponibles[0].id;
+        $('resChips').innerHTML = disponibles.map(d =>
+          `<button type="button" class="chip ${d.id === resTabla ? 'active' : ''}" data-t="${d.id}">${esc(d.nombre)}</button>`).join('');
+        $('resChips').querySelectorAll('.chip').forEach(b => b.onclick = () => { resTabla = b.dataset.t; renderResultados(); });
+
+        const def = disponibles.find(d => d.id === resTabla);
+        $('resTitle').innerHTML = esc(def.nombre) + ' · ' + esc(gp) + (def.sprint ? ' <span class="badge sprint">Sprint</span>' : '');
+        $('resTable').innerHTML = tablaHTML(t[resTabla], resTabla);
+      });
+    }
+
+    function tablaHTML(t, id) {
+      const keys = t.cols.map(normCol);
+      const vis = t.cols.map((c, i) => i).filter(i => !COLS_OCULTAS.includes(keys[i]));
+      const iDrv = keys.indexOf('DRIVER'), iTeam = keys.indexOf('TEAM');
+      const iPos = keys.findIndex(k => k === 'POS');
+      const iRet = keys.findIndex(k => k === 'TIMERETIRED');
+      const iDif = keys.indexOf('DIFERENCIAPOSICIONES');
+      const iMs = keys.indexOf('TIMEMS');
+
+      // Filas a destacar (la más larga en pit stops; extremos en posiciones)
+      const destacar = new Set();
+      if (iMs !== -1) {
+        const vals = t.rows.map(r => num(r[iMs]));
+        const mx = Math.max(...vals.filter(v => v != null));
+        vals.forEach((v, k) => { if (v === mx) destacar.add(k); });
+      }
+      if (iDif !== -1) {
+        const vals = t.rows.map(r => num(r[iDif]));
+        const ok = vals.filter(v => v != null);
+        const mx = Math.max(...ok), mn = Math.min(...ok);
+        vals.forEach((v, k) => { if (v === mx || v === mn) destacar.add(k); });
+      }
+
+      let h = '<table class="tbl"><thead><tr>' + vis.map(i => {
+        const c = keys[i] === 'DIFERENCIAPOSICIONES' ? '+/− POS' : t.cols[i];
+        return `<th class="${i === iDrv || i === iTeam ? '' : 'num'}">${esc(c)}</th>`;
+      }).join('') + '</tr></thead><tbody>';
+
+      t.rows.forEach((r, k) => {
+        const fuera = (iPos !== -1 && !r[iPos]) || (iRet !== -1 && /DNF|DNS|DSQ/i.test(r[iRet] || ''));
+        const cls = [fuera ? 'out' : '', destacar.has(k) ? 'hl' : ''].join(' ');
+        h += `<tr class="${cls}">` + vis.map(i => {
+          let v = r[i];
+          if (i === iPos && !v) {
+            const m = iRet !== -1 ? String(r[iRet] || '').toUpperCase().match(/DNF|DNS|DSQ|DQ/) : null;
+            v = m ? m[0] : (iRet !== -1 && r[iRet] ? 'NC' : '—');
+          }
+          if (i === iDrv) {
+            const team = iTeam !== -1 ? r[iTeam] : (pilotoInfo(v) || {}).equipo;
+            const p = pilotoInfo(v);
+            return `<td><span class="drv" title="${esc(p ? p.nombre : v)}"><i style="background:${teamColor(team)}"></i>${esc(v)}</span></td>`;
+          }
+          if (i === iDif) { const n = num(v); return `<td class="num" style="color:${n > 0 ? 'var(--green)' : n < 0 ? 'var(--f1-red)' : 'inherit'}">${n > 0 ? '+' : ''}${esc(v)}</td>`; }
+          return `<td class="${i === iTeam ? '' : 'num'}">${esc(v)}</td>`;
+        }).join('') + '</tr>';
+      });
+      return h + '</tbody></table>';
+    }
+
+    // ================================================================
+    //  ESTADÍSTICAS
+    // ================================================================
+    function heatColor(v, max) {
+      if (!v || max <= 0) return 'transparent';
+      const t = Math.max(0.12, v / max);
+      const a = [29, 20, 24], b = [225, 6, 0]; // #1d1418 → #e10600
+      const c = a.map((x, i) => Math.round(x + (b[i] - x) * t));
+      return `rgb(${c.join(',')})`;
+    }
+
+    function renderStats() {
+      const cats = DASH.categorias;
+      const J = M.jugadores, C = M.carreras;
+
+      // Totales por jugador y categoría
+      const porCat = {}, aciertos = {};
+      J.forEach(j => { porCat[j] = {}; aciertos[j] = {}; cats.forEach(c => { porCat[j][c.id] = 0; aciertos[j][c.id] = 0; }); });
+      DASH.filas.forEach(f => cats.forEach(c => {
+        const p = (f.p || {})[c.id] || 0;
+        if (porCat[f.j]) { porCat[f.j][c.id] += p; if (p > 0) aciertos[f.j][c.id]++; }
+      }));
+
+      // --- Tiles ---
+      let mejor = null;
+      J.forEach(j => C.forEach((c, i) => { const v = M.pts[j][i]; if (!mejor || v > mejor.v) mejor = { j, c, v }; }));
+      const maxVict = Math.max(0, ...J.map(j => M.victorias[j]));
+      const reyes = J.filter(j => M.victorias[j] === maxVict && maxVict > 0);
+      const totCat = cats.map(c => ({ c, v: J.reduce((s, j) => s + porCat[j][c.id], 0) })).sort((a, b) => b.v - a.v);
+      const medias = J.map(j => ({ j, v: C.length ? M.acum[j][C.length - 1] / C.length : 0 })).sort((a, b) => b.v - a.v);
+      $('statTiles').innerHTML = [
+        ['Mejor GP individual', mejor ? fmt(mejor.v) + ' pts' : '—', mejor ? `${mejor.j} · ${mejor.c}` : ''],
+        ['Más victorias de GP', maxVict ? maxVict : '—', reyes.join(', ')],
+        ['Mejor media por GP', medias.length ? fmt(medias[0].v) : '—', medias.length ? medias[0].j : ''],
+        ['Categoría que más reparte', totCat.length ? fmt(totCat[0].v) + ' pts' : '—', totCat.length ? totCat[0].c.nombre : '']
+      ].map(([k, v, s]) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+
+      const ordenJ = M.actual.map(x => x.j);
+
+      // --- Heatmap categorías ---
+      const maxCat = Math.max(1, ...J.flatMap(j => cats.map(c => porCat[j][c.id])));
+      let h = '<thead><tr><th class="sticky-col">Jugador</th>' + cats.map(c => `<th class="rot" title="${esc(c.nombre)}">${esc(c.corto || c.nombre)}</th>`).join('') + '</tr></thead><tbody>';
+      ordenJ.forEach(j => {
+        h += `<tr class="${j === yo ? 'me' : ''}"><td class="sticky-col">${esc(j)}</td>` + cats.map(c => {
+          const v = porCat[j][c.id], a = aciertos[j][c.id];
+          const bg = heatColor(v, maxCat), claro = v / maxCat > 0.55;
+          return `<td class="hc" style="background:${bg};color:${v ? (claro ? '#fff' : '#e6e6ee') : '#4d4d59'}" title="${esc(j)} · ${esc(c.nombre)}: ${fmt(v)} pts en ${a} aciertos">${fmt(v)}<small>${a}✓</small></td>`;
+        }).join('') + '</tr>';
+      });
+      $('catHeat').innerHTML = h + '</tbody>';
+
+      // --- Heatmap por GP ---
+      const maxGP = Math.max(1, ...J.flatMap(j => M.pts[j]));
+      h = '<thead><tr><th class="sticky-col">Jugador</th>' + C.map(c => `<th class="rot" title="${esc(c)}">${esc(abrevGP(c))}</th>`).join('') + '<th class="num">Total</th></tr></thead><tbody>';
+      ordenJ.forEach(j => {
+        h += `<tr class="${j === yo ? 'me' : ''}"><td class="sticky-col">${esc(j)}</td>` + C.map((c, i) => {
+          const v = M.pts[j][i], gana = (M.ganadores[i] || []).includes(j);
+          return `<td class="hc" style="background:${heatColor(v, maxGP)};color:${v ? '#fff' : '#4d4d59'};${gana ? 'box-shadow:inset 0 0 0 2px var(--gold)' : ''}" title="${esc(j)} · ${esc(c)}: ${fmt(v)} pts${gana ? ' (ganador)' : ''}">${fmt(v)}</td>`;
+        }).join('') + `<td class="num total">${fmt(M.acum[j][C.length - 1] || 0)}</td></tr>`;
+      });
+      $('gpHeat').innerHTML = h + '</tbody>';
+
+      // --- Resumen por jugador ---
+      h = '<thead><tr><th>Jugador</th><th class="num">Media</th><th class="num">Mejor GP</th><th class="num hide-sm">Peor GP</th><th class="num">Victorias</th><th class="num hide-sm">% aciertos</th><th class="num hide-sm">Sin apostar</th></tr></thead><tbody>';
+      ordenJ.forEach(j => {
+        const vals = M.pts[j];
+        const filas = C.map(c => M.fila[j + '|' + c]).filter(Boolean);
+        const jugadas = filas.filter(f => Object.keys(f.e || {}).length);
+        let intentos = 0, ok = 0;
+        jugadas.forEach(f => Object.keys(f.e).forEach(id => { intentos++; if ((f.p || {})[id] > 0) ok++; }));
+        const iMax = vals.indexOf(Math.max(...vals));
+        const conApuesta = C.map((c, i) => i).filter(i => { const f = M.fila[j + '|' + C[i]]; return f && Object.keys(f.e || {}).length; });
+        const peor = conApuesta.length ? conApuesta.reduce((a, i) => vals[i] < vals[a] ? i : a, conApuesta[0]) : -1;
+        h += `<tr class="${j === yo ? 'me' : ''}"><td>${esc(j)}</td>
+          <td class="num">${C.length ? fmt(M.acum[j][C.length - 1] / C.length) : '—'}</td>
+          <td class="num">${C.length ? fmt(vals[iMax]) + ' <small style="color:var(--muted)">' + esc(abrevGP(C[iMax])) + '</small>' : '—'}</td>
+          <td class="num hide-sm">${peor >= 0 ? fmt(vals[peor]) + ' <small style="color:var(--muted)">' + esc(abrevGP(C[peor])) + '</small>' : '—'}</td>
+          <td class="num">${M.victorias[j]}</td>
+          <td class="num hide-sm">${intentos ? Math.round(ok / intentos * 100) + '%' : '—'}</td>
+          <td class="num hide-sm">${C.length - jugadas.length}</td></tr>`;
+      });
+      $('playerStats').innerHTML = h + '</tbody>';
+    }
+
+    // ================================================================
+    //  ARRANQUE
+    // ================================================================
+    window.addEventListener('load', () => {
+      arrancar();
+      document.addEventListener('visibilitychange', alVolver);
+      document.querySelectorAll('.subtab').forEach(b => b.addEventListener('click', () => showSub(b.dataset.sub)));
+      $('gpSelect').addEventListener('change', renderGP);
+      $('resSelect').addEventListener('change', renderResultados);
+      let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderEvolucion, 150); });
+      setInterval(() => { if (CFG) pintarPlazo(); }, 30000);
+    });
+
+    // Service worker: permite instalar la app y que abra rápido
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW', err)));
+    }
+  </script>
+</body>
+</html>
