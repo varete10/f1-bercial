@@ -371,7 +371,7 @@
     .tabs {
       display: flex; gap: 6px; margin: 0 16px 24px; padding: 5px;
       background: #0b0b0f; border: 1px solid var(--f1-border); border-radius: 40px;
-      width: calc(100% - 32px); max-width: 420px;
+      width: calc(100% - 32px); max-width: 480px;
     }
     .tab-btn {
       flex: 1; padding: 11px 10px; border: none; border-radius: 30px; cursor: pointer;
@@ -384,6 +384,30 @@
       background: linear-gradient(90deg, var(--f1-red-dark), var(--f1-red));
       color: #fff; box-shadow: 0 4px 18px rgba(225,6,0,0.35);
     }
+    @media (max-width: 420px) { .tab-btn { letter-spacing: 1px; padding: 11px 4px; font-size: 0.58rem; } }
+
+    /* ---------- Apuestas de todos ---------- */
+    .lock-card { text-align: center; padding: 34px 20px 26px; }
+    .lock-ico {
+      width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      border: 2px solid var(--f1-border); background: #0f0f14;
+    }
+    .lock-ico svg { width: 26px; height: 26px; stroke: var(--muted); fill: none; stroke-width: 2; }
+    .lock-card h4 { margin: 0 0 6px; font-family: 'Orbitron', sans-serif; font-size: 0.8rem; letter-spacing: 2px; text-transform: uppercase; }
+    .lock-card p { margin: 0; color: var(--text-2); font-size: 0.92rem; line-height: 1.5; }
+    .lock-card .cd { margin-top: 14px; font-family: 'Orbitron', sans-serif; font-size: 1.3rem; font-weight: 900; color: #fff; }
+    .who { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 18px; }
+    .who span { padding: 5px 10px; border-radius: 20px; font-size: 0.82rem; border: 1px solid var(--f1-border); color: #5f5f6c; }
+    .who span.ok { color: #fff; border-color: rgba(0,230,118,0.45); background: rgba(0,230,118,0.08); }
+    .who-count { margin-top: 18px; font-family: 'Orbitron', sans-serif; font-size: 0.58rem; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+    .pk-pod { display: flex; flex-direction: column; gap: 2px; }
+    .pk-pod div { display: flex; align-items: center; gap: 6px; }
+    .tops { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+    .top-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; font-size: 0.86rem; margin-top: 5px; }
+    .top-row .bar { grid-column: 1 / -1; height: 4px; border-radius: 0 3px 3px 0; background: #6b1a19; margin-top: -2px; }
+    .top-row.first .bar { background: var(--f1-red); }
+    .top-row .c { font-family: 'Orbitron', sans-serif; font-size: 0.62rem; color: var(--text-2); }
+
     .tab-panel { display: none; width: 100%; flex-direction: column; align-items: center; animation: fadeIn 0.35s ease-out; }
     .tab-panel.active { display: flex; }
 
@@ -665,8 +689,17 @@
 
     <nav class="tabs">
       <button type="button" class="tab-btn active" id="tabBtn-bet" onclick="showTab('bet')">Pronóstico</button>
+      <button type="button" class="tab-btn" id="tabBtn-apuestas" onclick="showTab('apuestas')">Apuestas</button>
       <button type="button" class="tab-btn" id="tabBtn-dash" onclick="showTab('dash')">Clasificación</button>
     </nav>
+
+    <!-- ===== Pestaña: Apuestas de todos (solo tras el cierre) ===== -->
+    <div class="tab-panel" id="tab-apuestas">
+      <div class="dash">
+        <div id="apState" class="dash-state"><div class="spinner"></div>Cargando apuestas...</div>
+        <div id="apBody" style="display:none"></div>
+      </div>
+    </div>
 
     <!-- ===== Pestaña: Clasificación (dashboard integrado) ===== -->
     <div class="tab-panel" id="tab-dash">
@@ -933,6 +966,7 @@
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       $('tab-' + tab).classList.add('active');
       $('tabBtn-' + tab).classList.add('active');
+      if (tab === 'apuestas') cargarApuestas(false);
       if (tab === 'dash') {
         if (!DASH) cargarDashboard(false);
         else requestAnimationFrame(renderEvolucion); // el gráfico necesita el ancho real
@@ -968,7 +1002,7 @@
     function salirAlLogin(msg) {
       guardarToken(null);
       notifSalir();
-      yo = ""; CFG = null; DASH = null; M = null;
+      yo = ""; CFG = null; DASH = null; M = null; APUESTAS = null;
       for (const k in TABLAS_CACHE) delete TABLAS_CACHE[k];
       $('boot-screen').style.display = 'none';
       $('login-msg').innerText = msg || '';
@@ -1741,6 +1775,103 @@
     }
 
     // ================================================================
+    //  APUESTAS DE TODOS (carrera activa)
+    //  El servidor solo las envía cuando ha pasado la hora límite de App!E2.
+    // ================================================================
+    let APUESTAS = null, apuestasCargadas = 0, apuestasLoading = false;
+
+    function cargarApuestas(forzar) {
+      if (apuestasLoading) return;
+      if (!forzar && APUESTAS && Date.now() - apuestasCargadas < 60000) return; // máx. 1 vez por minuto
+      apuestasLoading = true;
+      if (!APUESTAS) { $('apState').style.display = 'flex'; $('apState').innerHTML = '<div class="spinner"></div>Cargando apuestas...'; $('apBody').style.display = 'none'; }
+      api('apuestas').then(res => {
+        apuestasLoading = false;
+        if (!res || !res.ok) throw new Error(res && res.mensaje || 'Respuesta no válida');
+        APUESTAS = res; apuestasCargadas = Date.now();
+        $('apState').style.display = 'none';
+        $('apBody').style.display = 'block';
+        $('apBody').innerHTML = res.error ? `<div class="card"><p class="updated">${esc(res.error)}</p></div>`
+          : (res.abierto ? apuestasHTML(res) : bloqueoHTML(res));
+        if (!res.abierto) pintarCuentaAtras();
+      }).catch(err => {
+        apuestasLoading = false;
+        if (err.noauth) return;
+        console.error(err);
+        if (APUESTAS) return;
+        $('apState').style.display = 'flex';
+        $('apState').innerHTML = 'No se han podido cargar las apuestas.<button class="btn-outline" onclick="cargarApuestas(true)">Reintentar</button>';
+      });
+    }
+
+    function bloqueoHTML(d) {
+      const lim = d.limite ? new Date(d.limite) : null;
+      const cuando = lim ? lim.toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+      const js = d.jugadores || [];
+      const hechos = js.filter(x => x.ok).length;
+      return `<div class="card lock-card">
+        <div class="lock-ico"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+        <h4>Apuestas de ${esc(d.carrera)}</h4>
+        <p>Se podrán ver cuando cierre el plazo${cuando ? ',<br>el <b>' + esc(cuando) + '</b>' : ''}.</p>
+        <div class="cd" id="apCountdown"></div>
+        ${js.length ? `<div class="who-count">Ya han apostado ${hechos} de ${js.length}</div>
+          <div class="who">${js.map(x => `<span class="${x.ok ? 'ok' : ''}">${x.ok ? '✓ ' : ''}${esc(x.j)}</span>`).join('')}</div>` : ''}
+      </div>`;
+    }
+
+    function pintarCuentaAtras() {
+      const el = $('apCountdown');
+      if (!el || !APUESTAS || !APUESTAS.limite) return;
+      const ms = new Date(APUESTAS.limite).getTime() - Date.now();
+      if (ms <= 0) { el.textContent = 'Desbloqueando...'; return; }
+      const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), m = Math.max(1, Math.ceil(ms % 36e5 / 6e4));
+      el.textContent = d > 0 ? `${d}d ${h}h ${m}min` : (h > 0 ? `${h}h ${m}min` : `${m} min`);
+    }
+
+    /** Celda con la apuesta: piloto con su color, equipo con su color o podio en vertical. */
+    function apuestaCelda(id, v) {
+      if (!v) return '<span style="color:#4d4d59">—</span>';
+      if (PODIOS.includes(id)) {
+        return '<div class="pk-pod">' + String(v).split(',').map((x, i) =>
+          `<div><span class="pn p${i + 1}">P${i + 1}</span>${drvHTML(x.trim().toUpperCase())}</div>`).join('') + '</div>';
+      }
+      if (id === 'parada_larga') return `<span class="drv"><i style="background:${teamColor(v)}"></i>${esc(v)}</span>`;
+      return pilotoInfo(v) ? drvHTML(String(v).toUpperCase()) : esc(v);
+    }
+
+    function apuestasHTML(d) {
+      const cats = d.categorias || [];
+      const filas = (d.filas || []).slice().sort((a, b) => (b.j === yo) - (a.j === yo) || a.j.localeCompare(b.j));
+      let h = `<div class="card"><div class="card-title">Apuestas · ${esc(d.carrera)} ${d.sprint ? '<span class="badge sprint">Sprint</span>' : ''}<span class="sub">Plazo cerrado</span></div>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th class="sticky-col">Jugador</th>` +
+        cats.map(c => `<th title="${esc(c.nombre)}">${esc(c.nombre)}</th>`).join('') + '</tr></thead><tbody>';
+      filas.forEach(f => {
+        const sin = !cats.some(c => !c.sprint && f.e[c.id]);
+        h += `<tr class="${f.j === yo ? 'me' : ''} ${sin ? 'muted' : ''}"><td class="sticky-col">${esc(f.j)}${f.j === yo ? '<span class="badge me">TÚ</span>' : ''}${sin ? '<br><small>sin apuesta</small>' : ''}</td>` +
+          cats.map(c => `<td>${apuestaCelda(c.id, f.e[c.id])}</td>`).join('') + '</tr>';
+      });
+      h += '</tbody></table></div></div>';
+
+      // Lo más elegido por categoría
+      const bloques = cats.map(c => {
+        const cuenta = {};
+        filas.forEach(f => {
+          const v = f.e[c.id]; if (!v) return;
+          const items = PODIOS.includes(c.id) ? String(v).split(',').map(x => x.trim().toUpperCase()).filter(Boolean) : [String(v).trim()];
+          items.forEach(x => cuenta[x] = (cuenta[x] || 0) + 1);
+        });
+        const top = Object.entries(cuenta).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
+        if (!top.length) return '';
+        const max = top[0][1];
+        return `<div class="key${c.sprint ? ' sprint' : ''}"><div class="k">${esc(c.nombre)}${PODIOS.includes(c.id) ? ' · en el podio' : ''}</div>` +
+          top.map(([v, n], i) => `<div class="top-row ${i === 0 ? 'first' : ''}"><span>${c.id === 'parada_larga' ? esc(v) : (pilotoInfo(v) ? drvHTML(v) : esc(v))}</span><span class="c">×${n}</span><span class="bar" style="width:${(n / max * 100).toFixed(0)}%"></span></div>`).join('') +
+          '</div>';
+      }).join('');
+      if (bloques) h += `<div class="card"><div class="card-title">Lo más elegido <span class="sub">Nº de jugadores</span></div><div class="tops">${bloques}</div></div>`;
+      return h;
+    }
+
+    // ================================================================
     //  RECORDATORIOS (notificaciones con OneSignal)
     // ================================================================
     let OS = null;              // SDK de OneSignal cuando está listo
@@ -1849,7 +1980,15 @@
       $('gpSelect').addEventListener('change', renderGP);
       $('resSelect').addEventListener('change', renderResultados);
       let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(renderEvolucion, 150); });
-      setInterval(() => { if (CFG) pintarPlazo(); }, 30000);
+      setInterval(() => {
+        if (!CFG) return;
+        pintarPlazo();
+        if ($('tab-apuestas').classList.contains('active')) {
+          // Cuenta atrás y desbloqueo automático al llegar la hora límite
+          if (APUESTAS && !APUESTAS.abierto && LIMITE && Date.now() > LIMITE.getTime() + 5000) cargarApuestas(true);
+          else pintarCuentaAtras();
+        }
+      }, 30000);
     });
 
     // Service worker: permite instalar la app y que abra rápido

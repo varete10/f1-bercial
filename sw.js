@@ -3,7 +3,7 @@
  * - Siempre intenta traer la versión más nueva de la web (red primero),
  *   así cuando subas cambios a GitHub tus amigos los reciben solos.
  * - Las llamadas al Apps Script (otro dominio) no se tocan nunca. */
-const CACHE = 'f1bercial-v2';
+const CACHE = 'f1bercial-v3';
 const BASICOS = ['./', './index.html', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
